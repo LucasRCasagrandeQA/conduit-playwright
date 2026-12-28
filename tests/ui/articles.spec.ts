@@ -82,4 +82,36 @@ test.describe('Artigos', () => {
     await expect(articlePage.editLink).toBeHidden();
     await expect(articlePage.deleteButton).toBeHidden();
   });
+
+  test('ART08 - trocar o título e as tags leva ao novo endereço', async ({ page, articlePage, editor, article, signIn }) => {
+    const title = `${article.title} revisado`;
+    await signIn();
+    await articlePage.open(article.slug);
+    await articlePage.editLink.click();
+    await expect(editor.title).toHaveValue(article.title);
+    await editor.title.fill(title);
+    await editor.tags.locator('i').click();
+    await editor.tagInput.fill('nova');
+    await editor.tagInput.press('Enter');
+    await editor.publishButton.click();
+    await expect(articlePage.title).toHaveText(title);
+    await expect(articlePage.tags).toHaveText(['nova']);
+    await expect(page).toHaveURL(`/article/${article.slug}-revisado`);
+  });
+
+  test('ART09 - a tag digitada sem Enter também é publicada', async ({ page, articlePage, editor, user: _user, signIn }) => {
+    await signIn();
+    await page.goto('/editor');
+    await editor.fill(buildArticle({ tagList: [] }));
+    await editor.tagInput.fill('pendente');
+    await editor.publishButton.click();
+    await expect(articlePage.tags).toHaveText(['pendente']);
+  });
+
+  test('ART10 - artigo com acento no endereço abre direto', async ({ api, articlePage, user: _user, signIn }) => {
+    const { slug, title } = await api.createArticle(buildArticle({ title: 'Ação e reação' }));
+    await signIn();
+    await articlePage.open(slug);
+    await expect(articlePage.title).toHaveText(title);
+  });
 });

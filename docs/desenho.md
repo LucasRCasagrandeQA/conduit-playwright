@@ -10,7 +10,8 @@
 - Os testes usam os autores que já vêm na demo só para ler, seguir, favoritar e comentar dentro da base isolada do teste.
 - Só entra como defeito o que foi reproduzido por um teste.
 - Falhas da API são simuladas no navegador.
-- Fora do escopo: carga, invasão e outros navegadores além do Chromium.
+- A suíte completa roda no Chromium. No Firefox e no WebKit roda só o fluxo principal.
+- Fora do escopo: carga e invasão.
 
 ## Caminhos avaliados
 
@@ -31,3 +32,4 @@ O RealWorld publica uma [suíte Playwright oficial](https://github.com/realworld
 | `src/fixtures.ts` | Conta, artigo, sessão e páginas prontas para o teste |
 | `src/pages` | Page Objects |
 | `tests/ui`, `tests/api`, `tests/security`, `tests/mobile` | Testes, um projeto do Playwright para cada pasta |
+| `tests/browsers` | Fluxo principal, nos projetos `firefox` e `webkit` |

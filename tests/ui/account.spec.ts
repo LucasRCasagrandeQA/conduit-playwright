@@ -99,4 +99,46 @@ test.describe('Conta', () => {
     await auth.login({ email: user.email, password });
     await expect(auth.menuLink(user.username)).toBeVisible();
   });
+
+  test('CON11 - alterna entre login e cadastro', async ({ page, auth }) => {
+    await page.goto('/login');
+    await page.getByRole('link', { name: 'Need an account?' }).click();
+    await expect(page).toHaveURL('/register');
+    await expect(auth.signUpButton).toBeVisible();
+    await page.getByRole('link', { name: 'Have an account?' }).click();
+    await expect(auth.signInTitle).toBeVisible();
+  });
+
+  test('CON12 - entra com a tecla Enter', async ({ page, auth, user }) => {
+    await page.goto('/login');
+    await page.getByPlaceholder('Email').fill(user.email);
+    await page.getByPlaceholder('Password').fill(user.password);
+    await page.getByPlaceholder('Password').press('Enter');
+    await expect(auth.menuLink(user.username)).toBeVisible();
+  });
+
+  test('CON13 - troca o nome e a foto, e o menu acompanha', async ({ page, settings, profile, user, signIn }) => {
+    const { username } = buildUser();
+    const image = '/assets/conduit-logo.svg';
+    await signIn();
+    await page.goto('/settings');
+    await settings.username.fill(username);
+    await page.getByPlaceholder('URL of profile picture').fill(image);
+    await settings.updateButton.click();
+    await expect(page).toHaveURL(`/profile/${username}`);
+    await expect(profile.name).toHaveText(username);
+    await expect(profile.picture).toHaveAttribute('src', image);
+    await expect(profile.menuLink(username).locator('img')).toHaveAttribute('src', image);
+    await expect(profile.menuLink(user.username)).toBeHidden();
+  });
+
+  test('CON14 - mostra o erro quando o novo e-mail é mal formado', async ({ page, settings, user: _user, signIn }) => {
+    await signIn();
+    await page.goto('/settings');
+    await settings.email.fill('sem-arroba');
+    await settings.updateButton.click();
+    await expect(settings.errors).toHaveText(['email is invalid']);
+    await expect(page).toHaveURL('/settings');
+    await expect(settings.updateButton).toBeEnabled();
+  });
 });

@@ -73,4 +73,34 @@ test.describe('Falhas da API simuladas', () => {
     await expect(articlePage.title).toHaveText(data.title);
     expect((await api.send('GET', `/articles?author=${user.username}`)).body.articlesCount).toBe(1);
   });
+
+  test('FAL07 - erro ao comentar não perde o texto', async ({ page, articlePage, user: _user, signIn }) => {
+    await signIn();
+    await articlePage.open(seed.slug);
+    await expect(articlePage.commentInput).toBeVisible();
+    await page.route(`${apiUrl}/articles/*/comments`, (route) => route.fulfill({ status: 500 }));
+    await articlePage.postComment('Comentário longo');
+    await expect(articlePage.errors).toHaveCount(1);
+    await expect(articlePage.commentInput).toHaveValue('Comentário longo');
+    await expect(articlePage.commentInput).toBeEnabled();
+  });
+
+  test('FAL08 - erro ao favoritar não muda a contagem', async ({ page, articlePage, user: _user, signIn }) => {
+    await signIn();
+    await articlePage.open(seed.slug);
+    const text = await articlePage.favoriteButton.innerText();
+    await page.route(`${apiUrl}/articles/*/favorite`, (route) => route.fulfill({ status: 500 }));
+    const response = page.waitForResponse(`${apiUrl}/articles/*/favorite`);
+    await articlePage.favoriteButton.click();
+    await response;
+    await expect(articlePage.favoriteButton).not.toHaveClass(/disabled/);
+    expect(await articlePage.favoriteButton.innerText()).toBe(text);
+  });
+
+  test('FAL09 - sem a lista de tags, os artigos continuam aparecendo', async ({ page, home }) => {
+    await page.route(`${apiUrl}/tags`, (route) => route.fulfill({ status: 500 }));
+    await page.goto('/');
+    await expect(home.preview(seed.title)).toBeVisible();
+    await expect(home.popularTags).toHaveCount(0);
+  });
 });

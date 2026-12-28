@@ -5,7 +5,7 @@ import type { ArticleData, User } from './data';
 export const apiUrl = 'https://api.realworld.show/api';
 
 export type Profile = { username: string; bio: string | null; image: string | null; following: boolean };
-export type Article = ArticleData & { slug: string; favorited: boolean; favoritesCount: number; author: Profile };
+export type Article = ArticleData & { slug: string; favorited: boolean; favoritesCount: number; createdAt: string; updatedAt: string; author: Profile };
 export type Comment = { id: number; body: string; author: Profile };
 
 type ApiBody = {

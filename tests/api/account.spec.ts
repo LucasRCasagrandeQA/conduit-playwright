@@ -75,4 +75,30 @@ test.describe('API: conta', () => {
   test('API11 - perfil inexistente responde 404', async ({ api }) => {
     expect((await api.send('GET', `/profiles/${buildUser().username}`)).status).toBe(404);
   });
+
+  test('API33 - trocar o nome leva junto o perfil e os artigos', async ({ api, user, article }) => {
+    const { username } = buildUser();
+    expect((await api.send('PUT', '/user', { user: { username } })).status).toBe(200);
+    expect((await api.send('GET', `/profiles/${username}`)).status).toBe(200);
+    expect((await api.send('GET', `/profiles/${user.username}`)).status).toBe(404);
+    expect((await api.send('GET', `/articles/${article.slug}`)).body.article.author.username).toBe(username);
+  });
+
+  for (const [field, limit] of [['username', 60], ['bio', 400]] as const) {
+    test(`API34 - recusa ${field} longo demais`, async ({ api, user: _user }) => {
+      const { status } = await api.send('PUT', '/user', { user: { [field]: 'a'.repeat(limit + 1) } });
+      expect(status).toBe(422);
+    });
+  }
+
+  test('API35 - apagar a biografia deixa o campo sem valor', async ({ api, user: _user }) => {
+    await api.send('PUT', '/user', { user: { bio: 'Temporária' } });
+    await api.send('PUT', '/user', { user: { bio: '' } });
+    expect((await api.send('GET', '/user')).body.user.bio).toBeNull();
+  });
+
+  test('API36 - rota desconhecida responde 404 e método não aceito responde 405', async ({ api }) => {
+    expect((await api.send('GET', '/rota-que-nao-existe')).status).toBe(404);
+    expect((await api.send('PATCH', '/user', {})).status).toBe(405);
+  });
 });

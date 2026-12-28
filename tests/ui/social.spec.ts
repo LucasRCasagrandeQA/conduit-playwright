@@ -87,4 +87,28 @@ test.describe('Comentários, favoritos e perfis', () => {
     await articlePage.followButton.click();
     await expect(page).toHaveURL('/login');
   });
+
+  test('SOC09 - desfavoritar pelo perfil tira o artigo da aba', async ({ api, page, profile, user, article, signIn }) => {
+    await api.send('POST', `/articles/${article.slug}/favorite`);
+    await signIn();
+    await page.goto(`/profile/${user.username}/favorites`);
+    const button = profile.preview(article.title).getByRole('button');
+    await expect(button).toHaveText('1');
+    await button.click();
+    await expect(button).toHaveText('0');
+    await page.reload();
+    await expect(profile.emptyList).toBeVisible();
+  });
+
+  test('SOC10 - o comentário mais recente fica no topo, também depois de recarregar', async ({ api, page, articlePage, article, signIn }) => {
+    await api.createComment(article.slug, 'Primeiro');
+    await signIn();
+    await articlePage.open(article.slug);
+    await expect(articlePage.comments).toHaveCount(1);
+    await articlePage.postComment('Segundo');
+    const texts = articlePage.comments.locator('.card-text');
+    await expect(texts).toHaveText(['Segundo', 'Primeiro']);
+    await page.reload();
+    await expect(texts).toHaveText(['Segundo', 'Primeiro']);
+  });
 });

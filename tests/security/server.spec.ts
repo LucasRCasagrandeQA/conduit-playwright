@@ -30,4 +30,43 @@ test.describe('Segurança: servidor', () => {
     expect(response.status()).toBe(422);
     expect(await response.text()).not.toMatch(/traceback|exception|\.py/i);
   });
+
+  test('SEG27 - a senha é enviada só no corpo e para a própria API', async ({ page, auth, user }) => {
+    const urls: string[] = [];
+    const withPassword: string[] = [];
+    page.on('request', (request) => {
+      urls.push(request.url());
+      if (request.postData()?.includes(user.password)) withPassword.push(request.url());
+    });
+    await page.goto('/login');
+    await expect(page.getByPlaceholder('Password')).toHaveAttribute('type', 'password');
+    await auth.login(user);
+    await expect(auth.menuLink(user.username)).toBeVisible();
+    expect(withPassword).toEqual([`${apiUrl}/users/login`]);
+    expect(urls.filter((url) => url.includes(user.password))).toEqual([]);
+  });
+
+  test('SEG28 - a tela de configurações não traz a senha preenchida', async ({ page, settings, user, signIn }) => {
+    await signIn();
+    await page.goto('/settings');
+    await expect(settings.email).toHaveValue(user.email);
+    await expect(settings.password).toHaveValue('');
+    await expect(settings.password).toHaveAttribute('type', 'password');
+  });
+
+  test('SEG29 - o login recusa campos que não são texto', async ({ api, user }) => {
+    for (const value of [true, 1, [user.password], { valor: user.password }]) {
+      const { status } = await api.send('POST', '/users/login', { user: { email: user.email, password: value } });
+      expect(status, JSON.stringify(value)).toBe(422);
+    }
+  });
+
+  test('SEG30 - as respostas não mostram versão do servidor nem criam cookie', async ({ request }) => {
+    for (const url of ['/', `${apiUrl}/tags`, `${apiUrl}/rota-que-nao-existe`]) {
+      const headers = (await request.get(url)).headers();
+      expect(headers.server ?? '', url).not.toMatch(/\d/);
+      expect(headers, url).not.toHaveProperty('x-powered-by');
+      expect(headers, url).not.toHaveProperty('set-cookie');
+    }
+  });
 });

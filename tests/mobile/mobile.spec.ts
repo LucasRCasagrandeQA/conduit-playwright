@@ -32,4 +32,13 @@ test.describe('Celular', () => {
     await articlePage.postComment('Comentário pelo celular');
     await expect(articlePage.comment('pelo celular')).toContainText(user.username);
   });
+
+  test('D23 - título longo sem espaços cabe na tela', async ({ api, page, articlePage, user: _user, signIn }) => {
+    const { slug } = await api.createArticle(buildArticle({ title: 'a'.repeat(100) }));
+    await signIn();
+    await articlePage.open(slug);
+    await expect(articlePage.title).toBeVisible();
+    test.fail(true, 'O título não quebra a linha, e a página inteira passa a rolar para o lado');
+    expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
+  });
 });

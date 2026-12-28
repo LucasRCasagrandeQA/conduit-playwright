@@ -57,4 +57,12 @@ test.describe('API: defeitos conhecidos', () => {
     test.fail(true, 'A API grava a tag repetida e a vazia');
     expect(article.tagList).toEqual(['qa']);
   });
+
+  for (const field of ['description', 'body']) {
+    test(`D22 - a edição recusa ${field} vazio`, async ({ api, article }) => {
+      const { status } = await api.send('PUT', `/articles/${article.slug}`, { article: { [field]: '' } });
+      test.fail(true, 'O cadastro recusa o campo vazio, mas a edição aceita');
+      expect(status).toBe(422);
+    });
+  }
 });

@@ -1,5 +1,5 @@
 import { apiUrl } from '../../src/api-client';
-import { buildUser } from '../../src/data';
+import { buildUser, seed } from '../../src/data';
 import { expect, test } from '../../src/fixtures';
 
 // Mesma regra de tests/api/known-defects.spec.ts.
@@ -47,5 +47,45 @@ test.describe('Segurança: defeitos conhecidos', () => {
     }).toPass();
     test.fail(true, 'As duas contas recebem o mesmo token, e uma passa a agir como a outra');
     expect(tokens[0]).not.toBe(tokens[1]);
+  });
+
+  for (const [name, copy] of [['espaço no fim', `${seed.author} `], ['caractere invisível', `${seed.author}\u200b`]]) {
+    test(`D30 - o cadastro recusa nome igual ao de outra pessoa com ${name}`, async ({ api }) => {
+      const { status } = await api.send('POST', '/users', { user: { ...buildUser(), username: copy } });
+      test.fail(true, 'A conta é criada e aparece na tela com o mesmo nome da original');
+      expect([409, 422]).toContain(status);
+    });
+  }
+
+  test('D31 - sair da conta invalida o token no servidor', async ({ api, page, settings, user: _user, signIn }) => {
+    await signIn();
+    await page.goto('/settings');
+    await settings.logoutButton.click();
+    await expect(settings.menuLink('Sign in')).toBeVisible();
+    const { status } = await api.send('GET', '/user');
+    test.fail(true, 'A tela só apaga o token do navegador: quem tiver uma cópia continua dentro da conta');
+    expect(status).toBe(401);
+  });
+
+  for (const [field, change] of [['a senha', { password: 'Nova-senha-123' }], ['o e-mail', { email: buildUser().email }]] as const) {
+    test(`D32 - trocar ${field} exige a senha atual`, async ({ api, user: _user }) => {
+      const { status } = await api.send('PUT', '/user', { user: change });
+      test.fail(true, 'A troca é aceita só com o token: uma sessão aberta basta para tomar a conta');
+      expect([401, 403, 422]).toContain(status);
+    });
+  }
+
+  test('D33 - os dados da conta não ficam em cache', async ({ api, request, user: _user }) => {
+    const response = await request.get(`${apiUrl}/user`, { headers: { Authorization: `Token ${api.token}` } });
+    expect(response.status()).toBe(200);
+    test.fail(true, 'A resposta com e-mail e token não envia Cache-Control');
+    expect(response.headers()['cache-control'] ?? '').toContain('no-store');
+  });
+
+  test('D34 - a API envia o cabeçalho X-Content-Type-Options', async ({ request }) => {
+    const headers = (await request.get(`${apiUrl}/tags`)).headers();
+    expect(headers['content-type']).toContain('application/json');
+    test.fail(true, 'O site envia, mas a API não');
+    expect(headers['x-content-type-options']).toBe('nosniff');
   });
 });

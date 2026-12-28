@@ -1,5 +1,5 @@
 import { apiUrl } from '../../src/api-client';
-import { buildArticle, seed } from '../../src/data';
+import { buildArticle, buildUser, seed } from '../../src/data';
 import { expect, test } from '../../src/fixtures';
 
 // A tela já carregou quando a verificação final começa: esperar pouco basta.
@@ -77,5 +77,43 @@ test.describe('Defeitos conhecidos', () => {
     await expect(page).not.toHaveURL(`/article/${slug}`);
     test.fail(true, 'O artigo é salvo, some da tela e não abre mais');
     await expectSoon(editor.errors).toHaveText(["title can't be blank"]);
+  });
+
+  test('D24 - avisa quando não consegue apagar o artigo', async ({ page, articlePage, article, signIn }) => {
+    await signIn();
+    await articlePage.open(article.slug);
+    await expect(articlePage.deleteButton).toBeVisible();
+    await page.route(`${apiUrl}/articles/${article.slug}`, (route) => route.fulfill({ status: 500 }));
+    const response = page.waitForResponse(`${apiUrl}/articles/${article.slug}`);
+    await articlePage.deleteButton.click();
+    expect((await response).status()).toBe(500);
+    await expect(articlePage.title).toBeVisible();
+    test.fail(true, 'Nada aparece, e o botão fica com aparência de desativado');
+    await expectSoon(articlePage.errors).not.toHaveCount(0);
+  });
+
+  test('D25 - abre o perfil de quem tem barra no nome', async ({ api, page, home, profile, signIn }) => {
+    const user = buildUser();
+    user.username += '/a';
+    await api.register(user);
+    await signIn();
+    await page.goto('/');
+    await home.menuLink(user.username).click();
+    await expect(page).toHaveURL(/profile/);
+    test.fail(true, 'O cadastro aceita o nome, mas o perfil fica em branco');
+    await expectSoon(profile.name).toHaveText(user.username);
+  });
+
+  test('D35 - o perfil de quem tem ponto no nome abre pelo endereço', async ({ api, page, profile, signIn }) => {
+    const user = buildUser();
+    user.username = user.username.replace('-', '.');
+    await api.register(user);
+    await signIn();
+    await page.goto('/');
+    await profile.menuLink(user.username).click();
+    await expect(profile.name).toHaveText(user.username);
+    const status = (await page.reload())!.status();
+    test.fail(true, 'O servidor procura um arquivo com esse nome e responde 404. O mesmo vale para tags, como node.js');
+    expect(status).toBe(200);
   });
 });

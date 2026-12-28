@@ -87,4 +87,44 @@ test.describe('API: artigos', () => {
   test('API24 - a tag do artigo novo entra na lista de tags', async ({ api, article }) => {
     expect((await api.send('GET', '/tags')).body.tags).toContain(article.tagList[0]);
   });
+
+  test('API37 - editar só o texto mantém o endereço e a data de criação', async ({ api, article }) => {
+    const { body } = await api.send('PUT', `/articles/${article.slug}`, { article: { body: 'Texto revisado' } });
+    expect(body.article).toEqual({ ...article, body: 'Texto revisado', updatedAt: expect.any(String) });
+    expect(Date.parse(body.article.updatedAt)).toBeGreaterThan(Date.parse(article.updatedAt));
+  });
+
+  test('API38 - os artigos mais recentes vêm primeiro', async ({ api, user, article }) => {
+    const newer = await api.createArticle(buildArticle());
+    const { body } = await api.send('GET', `/articles?author=${user.username}`);
+    expect(body.articles.map(({ slug }) => slug)).toEqual([newer.slug, article.slug]);
+  });
+
+  test('API39 - aceita título no tamanho máximo', async ({ api, user: _user }) => {
+    const title = 'a'.repeat(100);
+    expect((await api.createArticle(buildArticle({ title }))).title).toBe(title);
+  });
+
+  test('API40 - combina os filtros de autor e de tag', async ({ api, user, article }) => {
+    const [tag] = article.tagList;
+    await api.createArticle(buildArticle());
+    expect((await api.send('GET', `/articles?author=${user.username}&tag=${tag}`)).body.articlesCount).toBe(1);
+    expect((await api.send('GET', `/articles?author=${seed.author}&tag=${tag}`)).body.articlesCount).toBe(0);
+  });
+
+  test('API41 - guarda e filtra texto com aspas, acento e símbolos', async ({ api, user: _user }) => {
+    const data = buildArticle({ title: `D'água "100%"; é ótima & <nova>`, tagList: [`d'água & 100%`] });
+    const { slug } = await api.createArticle(data);
+    expect((await api.send('GET', `/articles/${encodeURIComponent(slug)}`)).body.article).toMatchObject(data);
+    const { body } = await api.send('GET', `/articles?${new URLSearchParams({ tag: data.tagList[0] })}`);
+    expect(body.articles.map((found) => found.slug)).toEqual([slug]);
+  });
+
+  test('API42 - apagar o artigo remove os comentários e o favorito', async ({ api, user, article }) => {
+    await api.createComment(article.slug, 'Comentário');
+    await api.send('POST', `/articles/${article.slug}/favorite`);
+    await api.send('DELETE', `/articles/${article.slug}`);
+    expect((await api.send('GET', `/articles/${article.slug}/comments`)).status).toBe(404);
+    expect((await api.send('GET', `/articles?favorited=${user.username}`)).body.articlesCount).toBe(0);
+  });
 });
