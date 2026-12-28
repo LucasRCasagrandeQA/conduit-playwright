@@ -13,7 +13,8 @@ export class HomePage extends BasePage {
     const tabs = page.locator('.feed-toggle');
     this.globalFeed = tabs.getByText('Global Feed');
     this.yourFeed = tabs.getByText('Your Feed');
-    this.activeTab = tabs.locator('.active');
+    // A aba da tag fica sempre marcada como ativa, só que escondida quando não há filtro.
+    this.activeTab = tabs.locator('.active').filter({ visible: true });
     this.loading = page.getByText('Loading articles...');
     this.popularTags = page.locator('.sidebar .tag-list a');
   }
